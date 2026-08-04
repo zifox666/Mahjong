@@ -4,9 +4,8 @@
   "references": [
     "Mahjong.Core",
     "Mahjong.Rules.Abstractions",
-    "Mahjong.Rules.Sichuan",
     "Mahjong.AI.Abstractions",
-    "Mahjong.AI.Heuristic"
+    "Mahjong.Variants"
   ],
   "autoReferenced": true,
   "overrideReferences": false,

@@ -3,11 +3,10 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Mahjong.AI;
-using Mahjong.AI.Heuristic;
 using Mahjong.Core.Domain;
 using Mahjong.GameFlow;
 using Mahjong.Infrastructure.Save;
-using Mahjong.Rules.Sichuan;
+using Mahjong.Variants;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -26,6 +25,13 @@ namespace Mahjong.Presentation.UI
         private static readonly Color Blue = Hex("#3284C7");
         private static readonly Color Panel = new Color(.015f, .12f, .085f, .95f);
         private static readonly Seat HumanSeat = Seat.South;
+        private static readonly string[] WindowModeNames = { "窗口化", "无边框全屏", "独占全屏" };
+        private static readonly string[] ResolutionNames = { "1280 × 720", "1600 × 900", "1920 × 1080", "2560 × 1440" };
+        private static readonly string[] SizeNames = { "标准", "大号", "特大号" };
+        private static readonly string[] SpeedNames = { "慢", "标准", "快" };
+        private static readonly string[] AiPaceNames = { "慢", "标准", "快" };
+        private static readonly string[] AiDiscardNames = { "快 · 2 秒", "中 · 4 秒", "慢 · 6 秒" };
+        private static readonly string[] AiDifficultyNames = { "休闲", "标准", "高手" };
 
         private AccessibilitySettings settings;
         private Font font;
@@ -44,6 +50,7 @@ namespace Mahjong.Presentation.UI
         private Coroutine aiRoutine;
         private RectTransform aiDiscardPreview;
         private bool settlementVisible;
+        private MahjongVariantDefinition CurrentVariant => MahjongVariantRegistry.GetOrDefault(settings?.MahjongVariantId);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void EnsureBootstrap()
@@ -63,11 +70,13 @@ namespace Mahjong.Presentation.UI
             }
             Application.targetFrameRate = 60;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
+            BuiltInMahjongVariants.RegisterAll();
             settings = AccessibilitySettings.Load();
+            settings.ApplyDisplaySettings();
             font = Font.CreateDynamicFontFromOSFont(
                 new[] { "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Arial" }, 32);
             audio = gameObject.AddComponent<MahjongAudioController>();
-            audio.Initialize(settings.Volume / 100f, settings.EnableVoice, HumanSeat);
+            audio.Initialize(settings.Volume / 100f, settings.EnableVoice, HumanSeat, CurrentVariant.VoiceResourceRoot);
             BuildCanvas();
             ShowMainMenu();
             StartCoroutine(CaptureScreenshotFromCommandLine());
@@ -149,31 +158,34 @@ namespace Mahjong.Presentation.UI
             CreateBackground(screenRoot);
             CreatePanel("Shade", screenRoot, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 new Color(0, .045f, .028f, .58f));
-            CreateText("Brand", screenRoot, "川麻 · 单机版", 30, FontStyle.Bold, Ink,
+            MahjongVariantDefinition variant = CurrentVariant;
+            CreateText("Brand", screenRoot, variant.ShortName, 30, FontStyle.Bold, Ink,
                 new Vector2(0, 1), new Vector2(0, 1), new Vector2(267, -72), new Vector2(430, 56), TextAnchor.MiddleLeft);
-            CreateText("Offline", screenRoot, "●  无需网络", 22, FontStyle.Normal, Hex("#A7E3C7"),
-                new Vector2(0, 1), new Vector2(0, 1), new Vector2(194, -119), new Vector2(280, 42), TextAnchor.MiddleLeft);
-            CreateButton("Settings", screenRoot, "⚙  设置", 24, new Vector2(1, 1), new Vector2(-154, -70),
+            CreateButton("Settings", screenRoot, "设置", 24, new Vector2(1, 1), new Vector2(-154, -70),
                 new Vector2(220, 64), DeepJade, ShowSettings, false);
 
             RectTransform card = CreatePanel("Menu Card", screenRoot, new Vector2(.5f, .5f), new Vector2(.5f, .5f),
                 new Vector2(-385, -390), new Vector2(385, 390), Panel);
             AddOutline(card.gameObject, new Color(.94f, .78f, .35f, .35f), 2);
-            CreateText("Eyebrow", card, "经典四川规则 · 1 人 + 3 位 AI", 25, FontStyle.Bold, Gold,
+            CreateText("Eyebrow", card, variant.Description, 25, FontStyle.Bold, Gold,
                 new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -74), new Vector2(650, 46), TextAnchor.MiddleCenter);
-            CreateText("Title", card, "四川麻将", 72, FontStyle.Bold, Ink,
+            CreateText("Title", card, variant.DisplayName, 72, FontStyle.Bold, Ink,
                 new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -152), new Vector2(650, 92), TextAnchor.MiddleCenter);
-            CreateText("Subtitle", card, "发牌 · 打牌 · 胡牌 · 结算，全程离线", 28, FontStyle.Normal, Muted,
-                new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -222), new Vector2(650, 52), TextAnchor.MiddleCenter);
-            CreateRulePill(card, "换三张", settings.EnableExchangeThree, -186);
-            CreateRulePill(card, "定缺", settings.EnableDingQue, 0);
-            CreateRulePill(card, "血战到底", true, 186);
-            CreateButton("Start", card, "开始新牌局", 35, new Vector2(.5f, .5f), new Vector2(0, -62),
+            RuleSettingDefinition[] menuSettings = variant.RuleSettings.Take(3).ToArray();
+            for (int i = 0; i < menuSettings.Length; i++)
+            {
+                RuleSettingDefinition ruleSetting = menuSettings[i];
+                int selected = settings.GetRuleOption(variant, ruleSetting);
+                string label = ruleSetting.Options.Count == 2 && ruleSetting.Options[0] == "关闭"
+                    ? ruleSetting.DisplayName
+                    : ruleSetting.DisplayName + " · " + ruleSetting.Options[selected];
+                bool enabled = ruleSetting.Options.Count != 2 || ruleSetting.Options[0] != "关闭" || selected != 0;
+                CreateRulePill(card, label, enabled, (i - (menuSettings.Length - 1) / 2f) * 186);
+            }
+            CreateButton("Start", card, "开始", 35, new Vector2(.5f, .5f), new Vector2(0, -62),
                 new Vector2(570, 98), Jade, () => StartNewGame(), true);
-            CreateButton("Settings2", card, "玩法与显示设置", 27, new Vector2(.5f, .5f), new Vector2(0, -182),
+            CreateButton("Settings2", card, "设置", 27, new Vector2(.5f, .5f), new Vector2(0, -182),
                 new Vector2(570, 78), Hex("#31594B"), ShowSettings, false);
-            CreateText("Tip", card, "牌局按钮仅在规则允许时出现；手牌紧贴排列，中心固定显示余牌。", 22, FontStyle.Normal, Muted,
-                new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, 82), new Vector2(660, 60), TextAnchor.MiddleCenter);
         }
 
         private void StartNewGame(long? fixedSeed = null)
@@ -185,10 +197,11 @@ namespace Mahjong.Presentation.UI
             exchangeSelection.Clear();
             gameLog.Clear();
             long seed = fixedSeed ?? DateTime.UtcNow.Ticks;
-            var config = new SichuanRuleConfig(enableExchangeThree: settings.EnableExchangeThree,
-                enableDingQue: settings.EnableDingQue);
-            session = new OfflineRoundSession(config, CurrentDifficulty(), HumanSeat, seed,
+            MahjongVariantDefinition variant = CurrentVariant;
+            var config = variant.CreateConfiguration(settings.GetRuleSettings(variant));
+            session = new OfflineRoundSession(variant, config, CurrentDifficulty(), HumanSeat, seed,
                 new[] { 1000, 1000, 1000, 1000 });
+            audio.SetVariantVoiceRoot(variant.VoiceResourceRoot);
             audio.BeginRound();
             AddLog("牌局开始，随机种子 " + seed);
             AddLog("随机庄家：" + SeatName(session.State.Dealer));
@@ -241,7 +254,7 @@ namespace Mahjong.Presentation.UI
                 Hex("#31594B"), ShowGameLog, false);
             CreateButton("Exit", top, "退出", 19, new Vector2(1, .5f), new Vector2(-205, 0), new Vector2(92, 46),
                 Hex("#52635D"), ShowExitPrompt, false);
-            CreateButton("Settings", top, "⚙ 设置", 19, new Vector2(1, .5f), new Vector2(-88, 0), new Vector2(118, 46),
+            CreateButton("Settings", top, "设置", 19, new Vector2(1, .5f), new Vector2(-88, 0), new Vector2(118, 46),
                 DeepJade, ShowSettings, false);
 
             CreatePlayerCard(Seat.North, new Vector2(.5f, 1), new Vector2(800, -145));
@@ -431,6 +444,15 @@ namespace Mahjong.Presentation.UI
                 return;
             }
             selectedTileIndex = selectedTileIndex == index ? -1 : index;
+            if (!settings.ConfirmDiscard)
+            {
+                PlayerAction action = SelectedDiscardAction();
+                if (action != null)
+                {
+                    ApplyHumanAction(action);
+                    return;
+                }
+            }
             BuildGameTable();
         }
 
@@ -580,7 +602,7 @@ namespace Mahjong.Presentation.UI
                 else if (domainEvent.Kind == DomainEventKind.WinDeclared && domainEvent.Seat.HasValue && !session.IsFinished)
                 {
                     PlayerState winner = session.State.Player(domainEvent.Seat.Value);
-                    string message = SeatName(domainEvent.Seat.Value) + " · " + WinDescription(winner, true) + "，血战继续";
+                    string message = SeatName(domainEvent.Seat.Value) + " · " + WinDescription(winner, true) + "，牌局继续";
                     AddLog(message);
                     ShowToast(message);
                 }
@@ -683,30 +705,37 @@ namespace Mahjong.Presentation.UI
         private void ShowSettingsCategory(string category)
         {
             StopAi();
+            if (category == "牌局规则") category = "玩法";
             settingsCategory = category;
             RectTransform overlay = CreatePanel("Settings Overlay", safeRoot, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 new Color(0, 0, 0, .76f));
             overlay.SetAsLastSibling();
             RectTransform card = CreatePanel("Settings Card", overlay, new Vector2(.5f, .5f), new Vector2(.5f, .5f),
-                new Vector2(-560, -440), new Vector2(560, 440), Panel);
+                new Vector2(-590, -440), new Vector2(590, 440), Panel);
             AddOutline(card.gameObject, new Color(.94f, .78f, .35f, .45f), 2);
             CreateText("Title", card, "设置", 44, FontStyle.Bold, Ink,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(38, -90), new Vector2(-38, -25), TextAnchor.MiddleLeft);
-            CreateText("Sub", card, "分类设置更容易查找；牌局规则和 AI 难度下一局生效", 21, FontStyle.Normal, Muted,
-                new Vector2(0, 1), new Vector2(1, 1), new Vector2(38, -132), new Vector2(-38, -89), TextAnchor.MiddleLeft);
+            CreateText("Subtitle", card, "显示与玩法配置会保存在本机", 19, FontStyle.Normal, Muted,
+                new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -120), new Vector2(-40, -84), TextAnchor.MiddleLeft);
             CreateButton("Close", card, "×", 34, new Vector2(1, 1), new Vector2(-50, -53), new Vector2(56, 56),
                 Hex("#31594B"), () => { Destroy(overlay.gameObject); ResumeFlow(); }, false);
 
-            RectTransform tabs = CreateRect("Categories", card, new Vector2(0, 0), new Vector2(0, 1), new Vector2(36, 115), new Vector2(255, -154));
-            string[] categories = { "界面", "声音", "牌局规则", "AI", "日志" };
+            RectTransform tabs = CreateRect("Settings Tabs", card, new Vector2(0, 1), new Vector2(1, 1),
+                new Vector2(36, -204), new Vector2(-36, -128));
+            string[] categories = { "界面", "声音", "玩法", "AI", "日志" };
             for (int i = 0; i < categories.Length; i++)
             {
                 string captured = categories[i];
-                CreateButton(captured, tabs, captured, 23, new Vector2(.5f, 1), new Vector2(0, -40 - i * 100),
-                    new Vector2(210, 72), captured == category ? Jade : Hex("#29483E"),
+                float x = (i - 2) * 210;
+                Button tab = CreateButton(captured + " Tab", tabs, captured, 22, new Vector2(.5f, .5f), new Vector2(x, 0),
+                    new Vector2(190, 58), captured == category ? Hex("#247F5D") : Hex("#183C31"),
                     () => { Destroy(overlay.gameObject); ShowSettingsCategory(captured); }, captured == category);
+                if (captured == category)
+                    CreatePanel("Selected", tab.transform, new Vector2(0, 0), new Vector2(1, 0),
+                        new Vector2(8, 0), new Vector2(-8, 4), Gold);
             }
-            RectTransform content = CreateRect("Content", card, new Vector2(0, 0), new Vector2(1, 1), new Vector2(300, 125), new Vector2(-45, -155));
+            RectTransform content = CreateRect("Settings Content", card, new Vector2(0, 0), new Vector2(1, 1),
+                new Vector2(45, 118), new Vector2(-45, -220));
             BuildSettingsContent(content, overlay, category);
             CreateButton("Reset", card, "恢复推荐设置", 23, new Vector2(.5f, 0), new Vector2(-165, 54), new Vector2(270, 68),
                 Hex("#52635D"), () => { settings.ResetRecommended(); RefreshSettings(overlay); }, false);
@@ -719,49 +748,122 @@ namespace Mahjong.Presentation.UI
             switch (category)
             {
                 case "声音":
-                    CreateSettingRow(content, "游戏音量", () => settings.Volume + "%", () => { settings.Volume = settings.Volume >= 100 ? 0 : settings.Volume + 20; RefreshSettings(overlay); }, 0);
-                    CreateSettingRow(content, "语音提示", () => OnOff(settings.EnableVoice), () => { settings.EnableVoice = !settings.EnableVoice; RefreshSettings(overlay); }, 1);
-                    CreateSettingsNote(content, "按钮、牌桌音效与背景音乐共用游戏音量。\n关闭语音提示后，男女角色报牌将静音。", .46f);
+                    string[] volumes = { "静音", "20%", "40%", "60%", "80%", "100%" };
+                    CreateDropdownSettingRow(content, overlay, "游戏音量", volumes, Mathf.Clamp(settings.Volume / 20, 0, 5),
+                        value => settings.Volume = value * 20, 0);
+                    CreateToggleSettingRow(content, overlay, "角色语音", settings.EnableVoice,
+                        () => settings.EnableVoice = !settings.EnableVoice, 1);
                     break;
-                case "牌局规则":
-                    CreateSettingRow(content, "换三张", () => OnOff(settings.EnableExchangeThree), () => { settings.EnableExchangeThree = !settings.EnableExchangeThree; RefreshSettings(overlay); }, 0);
-                    CreateSettingRow(content, "定缺", () => OnOff(settings.EnableDingQue), () => { settings.EnableDingQue = !settings.EnableDingQue; RefreshSettings(overlay); }, 1);
-                    CreateSettingRow(content, "血战到底", () => "固定开启", () => ShowToast("当前规则核心固定使用血战到底"), 2);
-                    CreateSettingsNote(content, "规则开关会在开始下一局时创建不可变规则快照，\n不会改变正在进行的牌局。", .32f);
+                case "玩法":
+                    MahjongVariantDefinition variant = CurrentVariant;
+                    MahjongVariantDefinition[] variants = MahjongVariantRegistry.All.ToArray();
+                    int selectedVariant = Array.FindIndex(variants, item => item.Id == variant.Id);
+                    CreateDropdownSettingRow(content, overlay, "麻将玩法", variants.Select(item => item.DisplayName).ToArray(),
+                        Mathf.Max(0, selectedVariant), value => settings.MahjongVariantId = variants[value].Id, 0);
+                    for (int i = 0; i < variant.RuleSettings.Count; i++)
+                    {
+                        RuleSettingDefinition ruleSetting = variant.RuleSettings[i];
+                        CreateDropdownSettingRow(content, overlay, ruleSetting.DisplayName, ruleSetting.Options,
+                            settings.GetRuleOption(variant, ruleSetting),
+                            value => settings.SetRuleOption(variant, ruleSetting, value), i + 1);
+                    }
                     break;
                 case "AI":
-                    CreateSettingRow(content, "行动节奏", AiPaceName, () => { settings.AiPace = (settings.AiPace + 1) % 3; RefreshSettings(overlay); }, 0);
-                    CreateSettingRow(content, "出牌展示时间", AiDiscardDisplayName, () => { settings.AiDiscardDisplaySpeed = (settings.AiDiscardDisplaySpeed + 1) % 3; RefreshSettings(overlay); }, 1);
-                    CreateSettingRow(content, "决策难度", AiDifficultyName, () => { settings.AiDifficulty = (settings.AiDifficulty + 1) % 3; RefreshSettings(overlay); }, 2);
-                    CreateSettingsNote(content, "AI 的出牌、碰、杠、胡会在对应方位放大显示。\n展示时间统一使用上方的快／中／慢设置。", .30f);
+                    CreateDropdownSettingRow(content, overlay, "行动节奏", AiPaceNames, settings.AiPace,
+                        value => settings.AiPace = value, 0);
+                    CreateDropdownSettingRow(content, overlay, "出牌展示时间", AiDiscardNames, settings.AiDiscardDisplaySpeed,
+                        value => settings.AiDiscardDisplaySpeed = value, 1);
+                    CreateDropdownSettingRow(content, overlay, "决策难度", AiDifficultyNames, settings.AiDifficulty,
+                        value => settings.AiDifficulty = value, 2);
                     break;
                 case "日志":
-                    CreateSettingRow(content, "记录牌局日志", () => OnOff(settings.EnableGameLog), () => { settings.EnableGameLog = !settings.EnableGameLog; RefreshSettings(overlay); }, 0);
-                    CreateSettingRow(content, "记录 AI 分析", () => OnOff(settings.DetailedAiLog), () => { settings.DetailedAiLog = !settings.DetailedAiLog; RefreshSettings(overlay); }, 1);
-                    CreateSettingsNote(content, "牌桌顶部可随时查看最近记录。\nAI 分析会包含向听、进张、结构与风险评分。", .46f);
+                    CreateToggleSettingRow(content, overlay, "记录牌局日志", settings.EnableGameLog,
+                        () => settings.EnableGameLog = !settings.EnableGameLog, 0);
+                    CreateToggleSettingRow(content, overlay, "记录 AI 分析", settings.DetailedAiLog,
+                        () => settings.DetailedAiLog = !settings.DetailedAiLog, 1);
                     break;
                 default:
-                    CreateSettingRow(content, "字体大小", () => SizeName(settings.FontSize), () => { settings.FontSize = (settings.FontSize + 1) % 3; RefreshSettings(overlay); }, 0);
-                    CreateSettingRow(content, "按钮与牌面大小", () => SizeName(settings.ButtonSize), () => { settings.ButtonSize = (settings.ButtonSize + 1) % 3; RefreshSettings(overlay); }, 1);
-                    CreateSettingRow(content, "动画速度", () => SpeedName(settings.AnimationSpeed), () => { settings.AnimationSpeed = (settings.AnimationSpeed + 1) % 3; RefreshSettings(overlay); }, 2);
-                    CreateSettingRow(content, "出牌方式", () => "再次点击确认", () => ShowToast("先选中手牌，再次点击同一张即可打出"), 3);
+                    int row = 0;
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR
+                    CreateDropdownSettingRow(content, overlay, "窗口模式", WindowModeNames, settings.WindowMode,
+                        value => settings.WindowMode = value, row++);
+                    CreateDropdownSettingRow(content, overlay, "窗口分辨率", ResolutionNames, settings.WindowResolution,
+                        value => settings.WindowResolution = value, row++);
+#endif
+                    CreateDropdownSettingRow(content, overlay, "字体大小", SizeNames, settings.FontSize,
+                        value => settings.FontSize = value, row++);
+                    CreateDropdownSettingRow(content, overlay, "按钮与牌面大小", SizeNames, settings.ButtonSize,
+                        value => settings.ButtonSize = value, row++);
+                    CreateDropdownSettingRow(content, overlay, "动画速度", SpeedNames, settings.AnimationSpeed,
+                        value => settings.AnimationSpeed = value, row++);
+                    CreateToggleSettingRow(content, overlay, "出牌前再次确认", settings.ConfirmDiscard,
+                        () => settings.ConfirmDiscard = !settings.ConfirmDiscard, row);
                     break;
             }
         }
 
-        private void CreateSettingsNote(Transform parent, string message, float height)
+        private RectTransform CreateSettingRowPanel(Transform parent, string label, int row)
         {
-            CreateText("Note", parent, message, 20, FontStyle.Normal, Muted, new Vector2(0, 0), new Vector2(1, height),
-                new Vector2(5, 5), new Vector2(-5, -5), TextAnchor.UpperLeft);
+            float top = -4 - row * 82;
+            RectTransform panel = CreatePanel(label + " Row", parent, new Vector2(0, 1), new Vector2(1, 1),
+                new Vector2(0, top - 70), new Vector2(0, top), Hex("#12372D"));
+            AddOutline(panel.gameObject, new Color(1, 1, 1, .08f), 1);
+            CreateText("Label", panel, label, 22, FontStyle.Bold, Ink, new Vector2(0, 0), new Vector2(.62f, 1),
+                new Vector2(24, 4), new Vector2(-8, -4), TextAnchor.MiddleLeft);
+            return panel;
         }
 
-        private void CreateSettingRow(Transform parent, string label, Func<string> value, Action action, int row)
+        private void CreateDropdownSettingRow(Transform parent, RectTransform overlay, string label,
+            IReadOnlyList<string> options, int selectedIndex, Action<int> onChanged, int row)
         {
-            float y = -50 - row * 105;
-            CreateText(label, parent, label, 24, FontStyle.Bold, Ink,
-                new Vector2(0, 1), new Vector2(.56f, 1), new Vector2(0, y - 64), new Vector2(0, y), TextAnchor.MiddleLeft);
-            CreateButton(label + " Value", parent, value(), 22, new Vector2(1, 1), new Vector2(-118, y - 32),
-                new Vector2(225, 62), Hex("#31594B"), action, false);
+            if (options == null || options.Count == 0) return;
+            int selected = Mathf.Clamp(selectedIndex, 0, options.Count - 1);
+            RectTransform panel = CreateSettingRowPanel(parent, label, row);
+            CreateButton(label + " Dropdown", panel, options[selected] + "   ▾", 20, new Vector2(1, .5f),
+                new Vector2(-164, 0), new Vector2(300, 50), Hex("#265747"),
+                () => ShowSettingsDropdown(parent, overlay, label, options, selected, onChanged, row), false);
+        }
+
+        private void ShowSettingsDropdown(Transform content, RectTransform overlay, string label,
+            IReadOnlyList<string> options, int selectedIndex, Action<int> onChanged, int row)
+        {
+            Transform existing = content.Find("Active Dropdown");
+            if (existing != null) Destroy(existing.gameObject);
+            float height = options.Count * 50 + 12;
+            float rowTop = -4 - row * 82;
+            bool openUp = row >= 3;
+            float popupTop = openUp ? rowTop + height + 4 : rowTop - 74;
+            float popupBottom = openUp ? rowTop + 4 : popupTop - height;
+            RectTransform popup = CreatePanel("Active Dropdown", content, new Vector2(1, 1), new Vector2(1, 1),
+                new Vector2(-330, popupBottom), new Vector2(-8, popupTop), Hex("#0B2A21"));
+            popup.SetAsLastSibling();
+            AddOutline(popup.gameObject, Gold, 2);
+            for (int i = 0; i < options.Count; i++)
+            {
+                int captured = i;
+                CreateButton(label + " " + i, popup, (i == selectedIndex ? "✓  " : "    ") + options[i], 19,
+                    new Vector2(.5f, 1), new Vector2(0, -31 - i * 50), new Vector2(298, 42),
+                    i == selectedIndex ? Hex("#247F5D") : Hex("#173F33"),
+                    () => { onChanged?.Invoke(captured); RefreshSettings(overlay); }, i == selectedIndex);
+            }
+        }
+
+        private void CreateToggleSettingRow(Transform parent, RectTransform overlay, string label, bool value,
+            Action onToggle, int row)
+        {
+            RectTransform panel = CreateSettingRowPanel(parent, label, row);
+            CreateText("State", panel, value ? "开启" : "关闭", 18, FontStyle.Bold, value ? Hex("#A8E7C9") : Muted,
+                new Vector2(1, .5f), new Vector2(1, .5f), new Vector2(-205, 0), new Vector2(90, 42), TextAnchor.MiddleRight);
+            RectTransform track = CreatePanel("Switch", panel, new Vector2(1, .5f), new Vector2(1, .5f),
+                new Vector2(-104, -23), new Vector2(-24, 23), value ? Jade : Hex("#485953"));
+            var image = track.GetComponent<Image>();
+            var button = track.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(() => { audio.PlayUiSelect(); onToggle?.Invoke(); RefreshSettings(overlay); });
+            float knobX = value ? -22 : -58;
+            RectTransform knob = CreatePanel("Knob", track, new Vector2(1, .5f), new Vector2(1, .5f),
+                new Vector2(knobX - 17, -17), new Vector2(knobX + 17, 17), value ? Ink : Hex("#C3CBC7"));
+            knob.GetComponent<Image>().raycastTarget = false;
         }
 
         private void RefreshSettings(RectTransform overlay)
@@ -773,8 +875,10 @@ namespace Mahjong.Presentation.UI
         private void SaveSettingsAndClose(RectTransform overlay)
         {
             settings.Save();
+            settings.ApplyDisplaySettings();
             audio.SetMasterVolume(settings.Volume / 100f);
             audio.SetVoiceEnabled(settings.EnableVoice);
+            audio.SetVariantVoiceRoot(CurrentVariant.VoiceResourceRoot);
             Destroy(overlay.gameObject);
             if (showingGame && session != null) { BuildGameTable(); ResumeFlow(); } else ShowMainMenu();
         }
@@ -953,24 +1057,7 @@ namespace Mahjong.Presentation.UI
 
         private IReadOnlyList<Tile> SettlementWaitTiles(PlayerState player)
         {
-            if (player.HasWon) return Array.Empty<Tile>();
-            var visible = new int[27];
-            foreach (PlayerState tablePlayer in session.State.Players)
-            {
-                foreach (Tile tile in tablePlayer.Hand) visible[tile.Index]++;
-                foreach (Tile tile in tablePlayer.Discards) visible[tile.Index]++;
-                foreach (Meld meld in tablePlayer.Melds)
-                foreach (Tile tile in meld.Tiles) visible[tile.Index]++;
-            }
-            var waits = new List<Tile>();
-            var config = (SichuanRuleConfig)session.State.Configuration;
-            foreach (Tile candidate in Tile.AllKinds)
-            {
-                if (visible[candidate.Index] >= 4) continue;
-                if (SichuanScoring.AnalyzeWin(player, candidate, new WinContext(WinSource.Discard), config) != null)
-                    waits.Add(candidate);
-            }
-            return waits;
+            return session.Variant.FindWaitTiles(session.State, player);
         }
 
         private void CreateDiscardPile(Seat seat, IReadOnlyList<Tile> tiles)
@@ -1031,7 +1118,7 @@ namespace Mahjong.Presentation.UI
         {
             RectTransform pill = CreatePanel(text, card, new Vector2(.5f, .5f), new Vector2(.5f, .5f),
                 new Vector2(x - 82, 45), new Vector2(x + 82, 97), enabled ? Hex("#215A44") : Hex("#3E4945"));
-            CreateText("Label", pill, text + (enabled ? "  ✓" : "  关"), 21, FontStyle.Bold, enabled ? Hex("#BDEAD5") : Muted,
+            CreateText("Label", pill, text, 21, FontStyle.Bold, enabled ? Hex("#BDEAD5") : Muted,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAnchor.MiddleCenter);
         }
 
@@ -1126,7 +1213,7 @@ namespace Mahjong.Presentation.UI
         private string AiDifficultyName() => settings.AiDifficulty == 0 ? "休闲" : settings.AiDifficulty == 1 ? "标准" : "高手";
         private static string SizeName(int value) => value == 0 ? "标准" : value == 1 ? "大号" : "特大号";
         private static string SpeedName(int value) => value == 0 ? "慢" : value == 1 ? "标准" : "快";
-        private static string OnOff(bool value) => value ? "开启 ✓" : "关闭";
+        private static string OnOff(bool value) => value ? "开启" : "关闭";
         private static string ScoreDelta(int score) => score == 0 ? "  ±0" : score > 0 ? "  +" + score : "  " + score;
         private static string SeatName(Seat seat) => seat == Seat.East ? "东家 · 王大爷" : seat == Seat.South ? "南家 · 我" : seat == Seat.West ? "西家 · 陈师傅" : "北家 · 李阿姨";
         private static string SeatShortName(Seat seat) => seat == Seat.East ? "东" : seat == Seat.South ? "南" : seat == Seat.West ? "西" : "北";

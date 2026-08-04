@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Mahjong.Core.Domain;
 using Mahjong.GameFlow;
+using Mahjong.Variants;
 using UnityEngine;
 
 namespace Mahjong.Presentation.UI
@@ -10,7 +11,6 @@ namespace Mahjong.Presentation.UI
     public sealed class MahjongAudioController : MonoBehaviour
     {
         private const string AudioRoot = "UI/Audio/";
-        private const string VoiceRoot = AudioRoot + "Voice/";
 
         private readonly Queue<QueuedAnnouncement> announcementQueue = new Queue<QueuedAnnouncement>();
         private readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
@@ -29,10 +29,12 @@ namespace Mahjong.Presentation.UI
         private float masterVolume = .8f;
         private float currentAnnouncementScale = 1f;
         private bool voiceEnabled = true;
+        private string variantVoiceRoot = string.Empty;
 
-        public void Initialize(float volume, bool enableVoice, Seat playerSeat)
+        public void Initialize(float volume, bool enableVoice, Seat playerSeat, string voiceResourceRoot)
         {
             humanSeat = playerSeat;
+            variantVoiceRoot = NormalizeRoot(voiceResourceRoot);
             EnsureAudioListener();
             uiSource = CreateSource(160);
             tableSource = CreateSource(128);
@@ -48,6 +50,15 @@ namespace Mahjong.Presentation.UI
             voiceEnabled = enableVoice;
             SetMasterVolume(volume);
             StartBackgroundMusic();
+        }
+
+        public void SetVariantVoiceRoot(string voiceResourceRoot)
+        {
+            string normalized = NormalizeRoot(voiceResourceRoot);
+            if (variantVoiceRoot == normalized) return;
+            variantVoiceRoot = normalized;
+            StopAnnouncements();
+            PreloadVoices();
         }
 
         public void SetMasterVolume(float volume)
@@ -133,33 +144,43 @@ namespace Mahjong.Presentation.UI
             {
                 foreach (string suit in suits)
                     for (int rank = 1; rank <= 9; rank++)
-                        Load(VoiceRoot + gender + "_" + rank + suit);
-                Load(VoiceRoot + gender + "_peng");
-                Load(VoiceRoot + gender + "_gang");
-                Load(VoiceRoot + gender + "_hu");
-                Load(VoiceRoot + gender + "_zimo");
+                        LoadVoice(gender + "_" + rank + suit);
+                LoadVoice(gender + "_peng");
+                LoadVoice(gender + "_gang");
+                LoadVoice(gender + "_hu");
+                LoadVoice(gender + "_zimo");
             }
         }
 
         private AudioClip TileVoice(Seat seat, Tile tile)
         {
             string suit = tile.Suit == Suit.Characters ? "wan" : tile.Suit == Suit.Dots ? "tong" : "tiao";
-            return Load(VoiceRoot + Gender(seat) + "_" + tile.Rank + suit);
+            return LoadVoice(Gender(seat) + "_" + tile.Rank + suit);
         }
 
         private AudioClip ActionVoice(Seat seat, string action) =>
-            Load(VoiceRoot + Gender(seat) + "_" + action);
+            LoadVoice(Gender(seat) + "_" + action);
 
         private string Gender(Seat seat) => seat == humanSeat ? "female" : "male";
 
-        private AudioClip Load(string resourcePath)
+        private AudioClip LoadVoice(string clipName)
+        {
+            AudioClip clip = string.IsNullOrEmpty(variantVoiceRoot)
+                ? null
+                : Load(variantVoiceRoot + "/" + clipName, false);
+            return clip ?? Load(MahjongVariantRegistry.DefaultVoiceResourceRoot + "/" + clipName);
+        }
+
+        private AudioClip Load(string resourcePath, bool logMissing = true)
         {
             if (clips.TryGetValue(resourcePath, out AudioClip cached)) return cached;
             AudioClip clip = Resources.Load<AudioClip>(resourcePath);
-            if (clip == null) Debug.LogError("Missing Mahjong audio resource: " + resourcePath);
+            if (clip == null && logMissing) Debug.LogError("Missing Mahjong audio resource: " + resourcePath);
             clips[resourcePath] = clip;
             return clip;
         }
+
+        private static string NormalizeRoot(string resourceRoot) => (resourceRoot ?? string.Empty).Trim('/');
 
         private void EnsureAudioListener()
         {

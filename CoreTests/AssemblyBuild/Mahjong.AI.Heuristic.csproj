@@ -10,6 +10,6 @@
     <ProjectReference Include="Mahjong.Core.csproj" />
     <ProjectReference Include="Mahjong.Rules.Sichuan.csproj" />
     <ProjectReference Include="Mahjong.AI.Abstractions.csproj" />
-    <Compile Include="..\..\Assets\Mahjong\AI\Heuristic\**\*.cs" />
+    <Compile Include="..\..\Assets\Mahjong\Variants\Sichuan\AI\**\*.cs" />
   </ItemGroup>
 </Project>

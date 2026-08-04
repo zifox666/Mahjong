@@ -8,6 +8,8 @@ using Mahjong.Core.Random;
 using Mahjong.GameFlow;
 using Mahjong.Rules;
 using Mahjong.Rules.Sichuan;
+using Mahjong.Variants;
+using Mahjong.Variants.Sichuan;
 
 internal static class Program
 {
@@ -15,6 +17,8 @@ internal static class Program
 
     private static int Main()
     {
+        SichuanMahjongVariant.Register();
+        Run("variant registration builds rules, AI and settings", TestVariantRegistration);
         Run("108 tiles and deterministic deal", TestDeterministicDeal);
         Run("turns advance counter-clockwise", TestCounterClockwiseTurnOrder);
         Run("four setup switch combinations", TestSetupSwitches);
@@ -38,13 +42,30 @@ internal static class Program
         Run("AI-controlled rounds remain legal and finish", TestAiRounds);
         Run("offline session chooses a seeded random dealer", TestOfflineSessionDealer);
         Run("offline session pauses for human and completes", TestOfflineSession);
-        Console.WriteLine("PASS " + _passed + "/23 core tests");
+        Console.WriteLine("PASS " + _passed + "/24 core tests");
         return 0;
+    }
+
+    private static void TestVariantRegistration()
+    {
+        SichuanMahjongVariant.Register();
+        MahjongVariantDefinition variant = MahjongVariantRegistry.GetOrDefault(SichuanRuleSet.Id);
+        Equal("四川麻将", variant.DisplayName, "registered display name");
+        Equal(4, variant.RuleSettings.Count, "registered Sichuan settings");
+
+        MahjongRuleSettings settings = variant.CreateDefaultSettings();
+        settings.Set(SichuanMahjongVariant.ExchangeThreeKey, 0);
+        settings.Set(SichuanMahjongVariant.MaxFanKey, 0);
+        var config = (SichuanRuleConfig)variant.CreateConfiguration(settings);
+        True(!config.EnableExchangeThree, "registered setting changes configuration");
+        Equal(4, config.MaxFan, "registered choice maps to max fan");
+        True(variant.CreateRuleSet(config) is SichuanRuleSet, "registered rule factory");
+        True(variant.CreateAgent(AgentDifficulty.Medium) is HeuristicMahjongAgent, "registered AI factory");
     }
 
     private static void TestOfflineSession()
     {
-        var session = new OfflineRoundSession(new SichuanRuleConfig(), AgentDifficulty.Medium,
+        var session = new OfflineRoundSession(SichuanMahjongVariant.Definition, new SichuanRuleConfig(), AgentDifficulty.Medium,
             Seat.South, 20260804, new[] { 1000, 1000, 1000, 1000 });
         int humanActions = 0;
         int aiActions = 0;
@@ -76,7 +97,8 @@ internal static class Program
         var dealers = new HashSet<Seat>();
         for (long seed = 1; seed <= 32; seed++)
         {
-            var session = new OfflineRoundSession(new SichuanRuleConfig(enableExchangeThree: false,
+            var session = new OfflineRoundSession(SichuanMahjongVariant.Definition,
+                new SichuanRuleConfig(enableExchangeThree: false,
                 enableDingQue: false), AgentDifficulty.Medium, Seat.South, seed);
             dealers.Add(session.State.Dealer);
             Equal(14, session.State.Player(session.State.Dealer).Hand.Count, "random dealer receives fourteen tiles");
@@ -85,9 +107,9 @@ internal static class Program
         }
         Equal(4, dealers.Count, "seeded dealer selection reaches all four seats");
 
-        var first = new OfflineRoundSession(new SichuanRuleConfig(), AgentDifficulty.Medium,
+        var first = new OfflineRoundSession(SichuanMahjongVariant.Definition, new SichuanRuleConfig(), AgentDifficulty.Medium,
             Seat.South, 20260804);
-        var second = new OfflineRoundSession(new SichuanRuleConfig(), AgentDifficulty.Medium,
+        var second = new OfflineRoundSession(SichuanMahjongVariant.Definition, new SichuanRuleConfig(), AgentDifficulty.Medium,
             Seat.South, 20260804);
         Equal(first.State.Dealer, second.State.Dealer, "same seed reproduces dealer");
         True(first.State.InitialWallOrder.SequenceEqual(second.State.InitialWallOrder),

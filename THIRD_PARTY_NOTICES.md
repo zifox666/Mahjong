@@ -6,7 +6,9 @@ This project is licensed under GPL-3.0, except for third-party assets listed bel
 
 - Location: `Assets/Mahjong/Content/Resources/UI/TilesSvg/`
 - Source: [FluffyStuff/riichi-mahjong-tiles](https://github.com/FluffyStuff/riichi-mahjong-tiles)
+- Imported revision: `26e127ba2117f45cdce5ea0225748cc0cfad3169`
 - License: public domain (CC0 dedication in the upstream project)
+- Honor-tile mapping: `z1`–`z7` are east, south, west, north, white, green and red respectively.
 
 ## Music and mahjong sound effects
 

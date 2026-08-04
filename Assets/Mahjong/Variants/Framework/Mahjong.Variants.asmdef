@@ -1,0 +1,12 @@
+{
+  "name": "Mahjong.Variants",
+  "rootNamespace": "Mahjong.Variants",
+  "references": [
+    "Mahjong.Core",
+    "Mahjong.Rules.Abstractions",
+    "Mahjong.AI.Abstractions"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}

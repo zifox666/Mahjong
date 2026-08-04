@@ -10,9 +10,8 @@
   <ItemGroup>
     <Compile Include="..\Assets\Mahjong\Core\**\*.cs" />
     <Compile Include="..\Assets\Mahjong\Rules\Abstractions\**\*.cs" />
-    <Compile Include="..\Assets\Mahjong\Rules\Sichuan\**\*.cs" />
     <Compile Include="..\Assets\Mahjong\AI\Abstractions\**\*.cs" />
-    <Compile Include="..\Assets\Mahjong\AI\Heuristic\**\*.cs" />
+    <Compile Include="..\Assets\Mahjong\Variants\**\*.cs" />
     <Compile Include="..\Assets\Mahjong\GameFlow\**\*.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>

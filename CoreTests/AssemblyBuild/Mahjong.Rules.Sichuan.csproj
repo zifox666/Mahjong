@@ -9,6 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="Mahjong.Core.csproj" />
     <ProjectReference Include="Mahjong.Rules.Abstractions.csproj" />
-    <Compile Include="..\..\Assets\Mahjong\Rules\Sichuan\**\*.cs" />
+    <Compile Include="..\..\Assets\Mahjong\Variants\Sichuan\Rules\**\*.cs" />
   </ItemGroup>
 </Project>

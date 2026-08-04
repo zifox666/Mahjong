@@ -2,13 +2,6 @@ using System;
 
 namespace Mahjong.AI.Heuristic
 {
-    public enum AgentDifficulty : byte
-    {
-        Easy,
-        Medium,
-        Hard
-    }
-
     public sealed class HeuristicAgentConfig
     {
         public AgentDifficulty Difficulty { get; }

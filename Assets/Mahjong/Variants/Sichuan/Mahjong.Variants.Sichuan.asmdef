@@ -1,0 +1,15 @@
+{
+  "name": "Mahjong.Variants.Sichuan",
+  "rootNamespace": "Mahjong.Variants.Sichuan",
+  "references": [
+    "Mahjong.Core",
+    "Mahjong.Rules.Abstractions",
+    "Mahjong.Rules.Sichuan",
+    "Mahjong.AI.Abstractions",
+    "Mahjong.AI.Heuristic",
+    "Mahjong.Variants"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}

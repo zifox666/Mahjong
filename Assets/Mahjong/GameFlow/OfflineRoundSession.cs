@@ -2,11 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Mahjong.AI;
-using Mahjong.AI.Heuristic;
 using Mahjong.Core.Domain;
 using Mahjong.Core.Random;
 using Mahjong.Rules;
-using Mahjong.Rules.Sichuan;
+using Mahjong.Variants;
 
 namespace Mahjong.GameFlow
 {
@@ -18,19 +17,22 @@ namespace Mahjong.GameFlow
         private readonly Dictionary<Seat, IRandomSource> randoms = new Dictionary<Seat, IRandomSource>();
 
         public Seat HumanSeat { get; }
+        public MahjongVariantDefinition Variant { get; }
         public RoundState State { get; private set; }
         public bool IsFinished => State.Stage == RoundStage.RoundFinished;
         public IReadOnlyList<PlayerAction> HumanLegalActions => GetLegalActions(HumanSeat);
         public bool HumanNeedsInput => !IsFinished && HumanLegalActions.Count > 0;
 
-        public OfflineRoundSession(SichuanRuleConfig config, AgentDifficulty difficulty,
+        public OfflineRoundSession(MahjongVariantDefinition variant, IRuleConfiguration configuration,
+            AgentDifficulty difficulty,
             Seat humanSeat, long seed, IReadOnlyList<int> initialScores = null)
         {
+            Variant = variant ?? throw new ArgumentNullException(nameof(variant));
             HumanSeat = humanSeat;
-            rules = new SichuanRuleSet(config ?? throw new ArgumentNullException(nameof(config)));
+            rules = Variant.CreateRuleSet(configuration ?? throw new ArgumentNullException(nameof(configuration)));
             foreach (Seat seat in Enum.GetValues(typeof(Seat)))
             {
-                agents[seat] = new HeuristicMahjongAgent(new HeuristicAgentConfig(difficulty));
+                agents[seat] = Variant.CreateAgent(difficulty);
                 randoms[seat] = new Pcg32Random(seed + 1009L * ((int)seat + 1));
             }
             var roundRandom = new Pcg32Random(seed);

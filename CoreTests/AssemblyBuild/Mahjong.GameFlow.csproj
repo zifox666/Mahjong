@@ -9,9 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="Mahjong.Core.csproj" />
     <ProjectReference Include="Mahjong.Rules.Abstractions.csproj" />
-    <ProjectReference Include="Mahjong.Rules.Sichuan.csproj" />
     <ProjectReference Include="Mahjong.AI.Abstractions.csproj" />
-    <ProjectReference Include="Mahjong.AI.Heuristic.csproj" />
+    <ProjectReference Include="Mahjong.Variants.csproj" />
     <Compile Include="..\..\Assets\Mahjong\GameFlow\**\*.cs" />
   </ItemGroup>
 </Project>
