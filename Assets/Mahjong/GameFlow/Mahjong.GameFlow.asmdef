@@ -1,0 +1,14 @@
+{
+  "name": "Mahjong.GameFlow",
+  "rootNamespace": "Mahjong.GameFlow",
+  "references": [
+    "Mahjong.Core",
+    "Mahjong.Rules.Abstractions",
+    "Mahjong.Rules.Sichuan",
+    "Mahjong.AI.Abstractions",
+    "Mahjong.AI.Heuristic"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}

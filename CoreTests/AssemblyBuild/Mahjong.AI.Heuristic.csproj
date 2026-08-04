@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>Mahjong.AI.Heuristic</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="Mahjong.Core.csproj" />
+    <ProjectReference Include="Mahjong.Rules.Sichuan.csproj" />
+    <ProjectReference Include="Mahjong.AI.Abstractions.csproj" />
+    <Compile Include="..\..\Assets\Mahjong\AI\Heuristic\**\*.cs" />
+  </ItemGroup>
+</Project>

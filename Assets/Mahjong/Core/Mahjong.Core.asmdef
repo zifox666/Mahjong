@@ -1,0 +1,6 @@
+{
+  "name": "Mahjong.Core",
+  "rootNamespace": "Mahjong.Core",
+  "references": [],
+  "autoReferenced": true
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Mahjong.Rules.Abstractions",
+  "rootNamespace": "Mahjong.Rules",
+  "references": [
+    "Mahjong.Core"
+  ],
+  "autoReferenced": true
+}

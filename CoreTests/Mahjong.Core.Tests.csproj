@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Mahjong.Core.Tests</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Assets\Mahjong\Core\**\*.cs" />
+    <Compile Include="..\Assets\Mahjong\Rules\Abstractions\**\*.cs" />
+    <Compile Include="..\Assets\Mahjong\Rules\Sichuan\**\*.cs" />
+    <Compile Include="..\Assets\Mahjong\AI\Abstractions\**\*.cs" />
+    <Compile Include="..\Assets\Mahjong\AI\Heuristic\**\*.cs" />
+    <Compile Include="..\Assets\Mahjong\GameFlow\**\*.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+</Project>

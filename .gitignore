@@ -1,0 +1,71 @@
+# Unity generated directories
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/.utmp/
+/Artifacts/
+
+# IDE and .NET generated files
+.vs/
+.vscode/
+.idea/
+**/[Bb]in/
+**/[Oo]bj/
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# The standalone test projects are source files, not Unity-generated IDE files.
+!CoreTests/*.csproj
+!CoreTests/**/*.csproj
+
+# Operating-system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs, diagnostics and local captures
+*.log
+sysinfo.txt
+crashlytics-build.properties
+*.stackdump
+/ui-*.png
+/player-*.png
+/svg-*.png
+/perspective-*.png
+!/ui-dense-release.png
+
+# Secrets and signing material
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+google-services.json
+GoogleService-Info.plist
+
+# Packaged build artifacts
+*.apk
+*.aab
+*.unitypackage
+*.zip
+*.7z

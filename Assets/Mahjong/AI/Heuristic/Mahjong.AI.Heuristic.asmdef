@@ -1,0 +1,10 @@
+{
+  "name": "Mahjong.AI.Heuristic",
+  "rootNamespace": "Mahjong.AI.Heuristic",
+  "references": [
+    "Mahjong.Core",
+    "Mahjong.AI.Abstractions",
+    "Mahjong.Rules.Sichuan"
+  ],
+  "autoReferenced": true
+}
